@@ -15,13 +15,24 @@ rm -rf "$SRC"
 git clone --depth 1 --branch "$TAG" https://github.com/KhronosGroup/MoltenVK.git "$SRC"
 cd "$SRC"
 
-./fetchDependencies --help 2>&1 | head -40 || true
+echo "=== How fetchDependencies handles options and xcodebuild output ==="
+grep -n -E "xcodebuild|quiet|/dev/null|\.log|XC_|--ios|-v\b" fetchDependencies | head -60 || true
+echo "==================================================================="
 
 STATUS=0
-./fetchDependencies --ios --v > "$LOG" 2>&1 || STATUS=$?
-tail -n 150 "$LOG"
+bash -x ./fetchDependencies --ios > "$LOG" 2>&1 || STATUS=$?
 
-[ "$STATUS" -eq 0 ] || { echo "=== fetchDependencies failed (exit $STATUS) ==="; grep -n -i -E "error:|fatal|failed" "$LOG" | tail -n 60 || true; exit "$STATUS"; }
+if [ "$STATUS" -ne 0 ]; then
+  echo "=== fetchDependencies failed (exit $STATUS) ==="
+  echo "--- xcodebuild commands that ran ---"
+  grep -n "xcodebuild" "$LOG" | tail -n 10 || true
+  echo "--- last 60 lines of log ---"
+  tail -n 60 "$LOG"
+  echo "--- other logs written under External/ ---"
+  find External -maxdepth 6 \( -name "*.log" -o -name "*.xcresult" \) 2>/dev/null | head -20 || true
+  find External -maxdepth 6 -name "*.log" -type f -exec sh -c 'echo "### $1"; tail -n 60 "$1"' _ {} \; 2>/dev/null | head -200 || true
+  exit "$STATUS"
+fi
 
 make ios
 
