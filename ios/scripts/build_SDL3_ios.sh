@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # build_SDL3_ios.sh OUTDIR — static libSDL3 for iOS (arm64), min iOS 16.0.
 # Uses the run's upstream checkout's SDL when available, else clones release-3.2.x.
+# Output: OUTDIR/lib/libSDL3.a and OUTDIR/include/SDL3/*.h
 set -euo pipefail
 OUT="$1"
 UP="${GITHUB_WORKSPACE:-.}"
@@ -16,7 +17,15 @@ cmake -S "$SRC" -B "$OUT/build" -G Ninja \
   -DSDL_RENDER=ON -DSDL_CAMERA=OFF -DSDL_JOYSTICK=ON \
   -DSDL_VULKAN=ON -DSDL_METAL=ON
 ninja -C "$OUT/build"
-mkdir -p "$OUT/lib"
+
+mkdir -p "$OUT/lib" "$OUT/include"
 cp -R "$OUT/build/libSDL3.a" "$OUT/lib/" 2>/dev/null || \
   cp "$OUT/build"/*.a "$OUT/lib/" || true
-echo "SDL3 (iOS arm64, static) at $OUT/lib"
+
+# Headers: the source tree's include/ plus the generated SDL_revision.h
+cp -R "$SRC/include/." "$OUT/include/"
+cp -R "$OUT/build/include-revision/." "$OUT/include/" 2>/dev/null || true
+cp -R "$OUT/build/include/." "$OUT/include/" 2>/dev/null || true
+
+[ -f "$OUT/include/SDL3/SDL.h" ] || { echo "ERROR: SDL3/SDL.h not staged"; exit 1; }
+echo "SDL3 (iOS arm64, static) at $OUT/lib, headers at $OUT/include"
