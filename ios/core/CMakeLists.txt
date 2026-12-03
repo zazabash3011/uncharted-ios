@@ -110,7 +110,8 @@ if(BB_FULL_ENGINE)
     "${DEPS_DIR}/SPIRVHeaders/include"
     "${CMAKE_CURRENT_LIST_DIR}/../overlay/include")
   if(BB_WITH_FEX AND BB_FEX_DIR)
-    target_include_directories(bbios SYSTEM PRIVATE "${BB_FEX_DIR}/include")
+    # FIX: FEX keeps its public headers under FEXCore/include, not include/
+    target_include_directories(bbios SYSTEM PRIVATE "${BB_FEX_DIR}/FEXCore/include")
   endif()
 endif()
 
@@ -125,21 +126,3 @@ if(BB_FULL_ENGINE)
     "${CMAKE_BINARY_DIR}/libbbios-deps/libavformat.a"
     "${CMAKE_BINARY_DIR}/libbbios-deps/libavutil.a"
     "${CMAKE_BINARY_DIR}/libbbios-deps/libswscale.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libswresample.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libglslang.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libSPIRV.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libsirit.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libfmt.a")
-  if(BB_WITH_FEX AND BB_FEX_DIR)
-    target_link_libraries(bbios PRIVATE "${BB_FEX_DIR}/lib/libFEXCore.a")
-  endif()
-endif()
-
-target_link_options(bbios PRIVATE
-  "-framework" "Metal"
-  "-framework" "MetalKit"
-  "-framework" "UIKit"
-  "-framework" "Foundation"
-  "-framework" "CoreFoundation"
-  "-framework" "AudioToolbox"
-  "-framework" "AVFoundation")
