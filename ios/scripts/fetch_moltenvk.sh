@@ -1,45 +1,34 @@
 #!/usr/bin/env bash
-# fetch_moltenvk.sh OUTDIR — build MoltenVK for iOS from the pinned source tag.
-# Verbose + diagnostic version, to expose the hidden xcodebuild error.
+# fetch_moltenvk.sh OUTDIR - build MoltenVK for iOS from the pinned source tag.
 set -euo pipefail
 OUT="$1"; mkdir -p "$OUT"
 TAG="v1.2.10"
+SRC="$OUT/MoltenVK-src"
+LOG="$OUT/fetchDependencies.log"
 
 echo "=== Xcode diagnostics ==="
 xcode-select -p || true
 xcodebuild -version || true
-xcodebuild -showsdks || true
-ls /Applications | grep -i xcode || true
 echo "========================="
 
-if [ ! -f "$OUT/MoltenVK_built" ]; then
-  SRC="$OUT/MoltenVK-src"
-  rm -rf "$SRC"
-  git clone --depth 1 --branch "$TAG" https://github.com/KhronosGroup/MoltenVK.git "$SRC"
-  cd "$SRC"
+rm -rf "$SRC"
+git clone --depth 1 --branch "$TAG" https://github.com/KhronosGroup/MoltenVK.git "$SRC"
+cd "$SRC"
 
-  # Show the real flags this tag supports (in case --v is named differently)
-  ./fetchDependencies --help 2>&1 | head -40 || true
+./fetchDependencies --help 2>&1 | head -40 || true
 
-  LOG="$OUT/fetchDependencies.log"
-  set +e
-  ./fetchDependencies --ios --v 2>&1 | tee "$LOG"
-  STATUS=${PIPESTATUS[0]}
-  set -e
+STATUS=0
+./fetchDependencies --ios --v > "$LOG" 2>&1 || STATUS=$?
+tail -n 150 "$LOG"
 
-  if [ "$STATUS" -ne 0 ]; then
-    echo "=== fetchDependencies failed (exit $STATUS) ==="
-    echo "--- Lines mentioning errors in main log ---"
-    grep -n -i -E "error:|fatal|failed|not found|unable|requires" "$LOG" | tail -n 60 || true
-    echo "--- Other log files written by the build ---"
-    find . \( -name "*.log" -o -name "*.xcresult" \) -not -path "./External/*/.git/*" 2>/dev/null | head -20
-    find . -name "*.log" -type f -not -path "./External/*/.git/*" -print -exec tail -n 80 {} \; 2>/dev/null || true
-    exit "$STATUS"
-  fi
+[ "$STATUS" -eq 0 ] || { echo "=== fetchDependencies failed (exit $STATUS) ==="; grep -n -i -E "error:|fatal|failed" "$LOG" | tail -n 60 || true; exit "$STATUS"; }
 
-  make ios
+make ios
 
-  XCF=$(find Package/Release -name "MoltenVK.xcframework" | head -n1 || true)
-  [ -n "$XCF" ] || { echo "error: MoltenVK.xcframework not found after build"; exit 1; }
-  echo "Built xcframeworks:"
-  find Package/Release -name
+XCF=$(find Package/Release -name "MoltenVK.xcframework" | head -n1 || true)
+[ -n "$XCF" ] || { echo "error: MoltenVK.xcframework not found"; exit 1; }
+find Package/Release -name "MoltenVK.xcframework"
+
+mkdir -p "$OUT/MoltenVK"
+cp -R Package/Release/MoltenVK/. "$OUT/MoltenVK/"
+echo "MoltenVK ready in $OUT/MoltenVK"
