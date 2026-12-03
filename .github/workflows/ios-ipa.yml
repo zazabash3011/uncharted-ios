@@ -28,7 +28,8 @@ env:
 jobs:
   build:
     name: IPA (iOS, arm64)
-    runs-on: bitrise-runner-uncharted
+    runs-on: [self-hosted, bitrise-runner-uncharted]
+
     timeout-minutes: 110
 
     steps:
