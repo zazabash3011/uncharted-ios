@@ -65,10 +65,19 @@ jobs:
       - name: Install tooling
         run: brew install xcodegen ldid ninja
 
-      - name: Stage MoltenVK
+      - name: Prepare scripts (fix line endings, check syntax)
         run: |
+          # Strip Windows CRLF endings (macOS sed syntax), then make executable
+          sed -i '' 's/\r$//' ios/scripts/*.sh
           chmod +x ios/scripts/*.sh
-          ios/scripts/fetch_moltenvk.sh "${{ runner.temp }}/moltenvk"
+          # Fail early with a clear message if any script is truncated/broken
+          for f in ios/scripts/*.sh; do
+            echo "Syntax check: $f"
+            bash -n "$f"
+          done
+
+      - name: Stage MoltenVK
+        run: ios/scripts/fetch_moltenvk.sh "${{ runner.temp }}/moltenvk"
 
       - name: Fetch engine deps (full mode)
         if: env.ENGINE_MODE == 'full'
@@ -104,12 +113,13 @@ jobs:
           cd ios/App
           EXTRA=()
           if [ "$ENGINE_MODE" = "full" ]; then
-            LIBS="$(inherited) -lbbios -lSDL3 -latrac9"
+            # \$(inherited) is an Xcode variable, so it must be escaped from bash
+            LIBS="\$(inherited) -lbbios -lSDL3 -latrac9"
             if [ "$CUTSCENES" = "1" ]; then
               LIBS="$LIBS -lavcodec -lavformat -lavutil -lswscale -lswresample"
             fi
             LIBS="$LIBS -lglslang -lSPIRV -lsirit -lfmt"
-            EXTRA+=(OTHER_LDFLAGS="$LIBS" "LIBRARY_SEARCH_PATHS=$(inherited) ${{ runner.temp }} $GITHUB_WORKSPACE/artifacts/engine")
+            EXTRA+=(OTHER_LDFLAGS="$LIBS" "LIBRARY_SEARCH_PATHS=\$(inherited) ${{ runner.temp }} $GITHUB_WORKSPACE/artifacts/engine")
           fi
           xcodebuild -project Uncharted.xcodeproj \
             -scheme Uncharted \
@@ -117,7 +127,7 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO \
-            LIBRARY_SEARCH_PATHS="$GITHUB_WORKSPACE/artifacts/engine $(inherited)" \
+            LIBRARY_SEARCH_PATHS="$GITHUB_WORKSPACE/artifacts/engine \$(inherited)" \
             "${EXTRA[@]}" \
             -derivedDataPath "${{ runner.temp }}/dd" build
 
