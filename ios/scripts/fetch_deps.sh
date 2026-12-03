@@ -3,22 +3,32 @@
 # Vulkan-Headers, VMA, magic_enum, miniz, glslang, SPIRV-Headers, sirit).
 # Usage: fetch_deps.sh /path/to/deps
 set -euo pipefail
+export GIT_TERMINAL_PROMPT=0
 DEPS="$1"
 mkdir -p "$DEPS"
 cd "$DEPS"
 
 clone () {
-  local name="$1" url="$2" sha="${3:-}"
+  local name="$1" url="$2" ref="${3:-}"
   if [ -d "$name" ]; then echo "have $name"; return 0; fi
-  git clone --depth 1 "$url" "$name"
-  if [ -n "$sha" ]; then git -C "$name" checkout "$sha" 2>/dev/null || true; fi
+  echo ">>> $name <- $url ${ref:+@ $ref}"
+  if [ -z "$ref" ]; then
+    git clone --depth 1 "$url" "$name"
+  elif git clone --depth 1 --branch "$ref" "$url" "$name" 2>/dev/null; then
+    :   # ref was a tag or branch
+  else
+    # ref is a commit SHA (or a tag that doesn't exist): full clone, then checkout
+    rm -rf "$name"
+    git clone "$url" "$name"
+    git -C "$name" checkout "$ref" || echo "WARNING: could not check out '$ref' for $name; using default branch"
+  fi
 }
 
 clone fmt             https://github.com/fmtlib/fmt                                      11.1.4
 clone robin-map       https://github.com/Tessil/robin-map                                v1.3.0
 clone XXHash          https://github.com/Cyan4973/xxHash                                 v0.8.2
 clone VulkanHeaders   https://github.com/KhronosGroup/Vulkan-Headers                     v1.3.296
-clone VulkanMemoryAl  https://github.com/GPUOpen-LibrariesAnd-SDKs/VulkanMemoryAllocator d1bb01e
+clone VulkanMemoryAl  https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator d1bb01e
 clone magic_enum      https://github.com/Neargye/magic_enum                              v0.9.6
 clone miniz           https://github.com/richgel999/miniz                                3.0.2
 clone glslang         https://github.com/KhronosGroup/glslang                            14.3.0
