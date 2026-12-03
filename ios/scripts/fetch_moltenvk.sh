@@ -15,24 +15,22 @@ rm -rf "$SRC"
 git clone --depth 1 --branch "$TAG" https://github.com/KhronosGroup/MoltenVK.git "$SRC"
 cd "$SRC"
 
-echo "=== How fetchDependencies handles options and xcodebuild output ==="
-grep -n -E "xcodebuild|quiet|/dev/null|\.log|XC_|--ios|-v\b" fetchDependencies | head -60 || true
-echo "==================================================================="
+# Disable xcpretty so raw xcodebuild errors are not swallowed (macOS sed syntax)
+sed -i '' 's|^XCPRETTY_PATH=.*|XCPRETTY_PATH=""|' fetchDependencies
 
 STATUS=0
-bash -x ./fetchDependencies --ios > "$LOG" 2>&1 || STATUS=$?
+./fetchDependencies --ios -v > "$LOG" 2>&1 || STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
   echo "=== fetchDependencies failed (exit $STATUS) ==="
-  echo "--- xcodebuild commands that ran ---"
-  grep -n "xcodebuild" "$LOG" | tail -n 10 || true
-  echo "--- last 60 lines of log ---"
-  tail -n 60 "$LOG"
-  echo "--- other logs written under External/ ---"
-  find External -maxdepth 6 \( -name "*.log" -o -name "*.xcresult" \) 2>/dev/null | head -20 || true
-  find External -maxdepth 6 -name "*.log" -type f -exec sh -c 'echo "### $1"; tail -n 60 "$1"' _ {} \; 2>/dev/null | head -200 || true
+  echo "--- error lines ---"
+  grep -n -E "error:|fatal error|BUILD FAILED|Command .* failed|clang: error|ld: " "$LOG" | head -n 60 || true
+  echo "--- last 80 lines of log ---"
+  tail -n 80 "$LOG"
   exit "$STATUS"
 fi
+
+tail -n 20 "$LOG"
 
 make ios
 
