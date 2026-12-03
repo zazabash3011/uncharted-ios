@@ -4,12 +4,12 @@ set -euo pipefail
 OUT="$1"; mkdir -p "$OUT"
 TAG="v1.2.10"
 SRC="$OUT/MoltenVK-src"
-LOG="$OUT/fetchDependencies.log"
+LOG="$OUT/moltenvk-build.log"
 
-echo "=== Xcode diagnostics ==="
-xcode-select -p || true
-xcodebuild -version || true
-echo "========================="
+echo "=== Xcode ==="
+xcode-select -p
+xcodebuild -version
+echo "============="
 
 rm -rf "$SRC"
 git clone --depth 1 --branch "$TAG" https://github.com/KhronosGroup/MoltenVK.git "$SRC"
@@ -19,20 +19,15 @@ cd "$SRC"
 sed -i '' 's|^XCPRETTY_PATH=.*|XCPRETTY_PATH=""|' fetchDependencies
 
 STATUS=0
-./fetchDependencies --ios -v > "$LOG" 2>&1 || STATUS=$?
+{ ./fetchDependencies --ios -v && make ios; } > "$LOG" 2>&1 || STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
-  echo "=== fetchDependencies failed (exit $STATUS) ==="
-  echo "--- error lines ---"
-  grep -n -E "error:|fatal error|BUILD FAILED|Command .* failed|clang: error|ld: " "$LOG" | head -n 60 || true
-  echo "--- last 80 lines of log ---"
-  tail -n 80 "$LOG"
+  echo "=== MoltenVK build failed (exit $STATUS) ==="
+  grep -n -E "error:|fatal error|BUILD FAILED|clang: error|ld: " "$LOG" | head -n 40 || true
+  echo "--- last 60 lines ---"
+  tail -n 60 "$LOG"
   exit "$STATUS"
 fi
-
-tail -n 20 "$LOG"
-
-make ios
 
 XCF=$(find Package/Release -name "MoltenVK.xcframework" | head -n1 || true)
 [ -n "$XCF" ] || { echo "error: MoltenVK.xcframework not found"; exit 1; }
