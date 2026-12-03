@@ -39,11 +39,23 @@ else
     "${FFMPEG:?full mode requires FFMPEG}" "${ATRAC9:?full mode requires ATRAC9}"
 
   # -- stage dep headers where CMakeLists expects them -------------------------------
+  # Searches for each library's marker header instead of guessing the layout, and
+  # fails loudly (with a directory listing) if it is missing.
   mkdir -p "$DEP_BUILD/include"
-  cp -R "$SDL"/include/.                       "$DEP_BUILD/include/" 2>/dev/null || true
-  cp -R "$SDL"/build/include/.                 "$DEP_BUILD/include/" 2>/dev/null || true
-  cp -R "$FFMPEG"/include/.                    "$DEP_BUILD/include/" 2>/dev/null || true
-  cp -R "$ATRAC9"/include/.                    "$DEP_BUILD/include/" 2>/dev/null || true
+  stage_headers () {   # ROOT MARKER, e.g. "$SDL" SDL3/SDL.h
+    local root="$1" marker="$2" hit
+    hit="$(find "$root" -path "*/$marker" 2>/dev/null | head -n1)"
+    if [ -z "$hit" ]; then
+      echo "ERROR: $marker not found under $root"
+      ls -R "$root" 2>&1 | head -40
+      exit 1
+    fi
+    cp -R "${hit%/$marker}"/. "$DEP_BUILD/include/"
+  }
+  stage_headers "$SDL"    SDL3/SDL.h
+  stage_headers "$FFMPEG" libavcodec/avcodec.h
+  stage_headers "$ATRAC9" libatrac9.h
+  cp -R "$SDL"/build/include/. "$DEP_BUILD/include/" 2>/dev/null || true
 
   # -- stage dep static archives ----------------------------------------------------
   mkdir -p "$DEP_BUILD"
@@ -57,48 +69,4 @@ else
       -DFMT_TEST=OFF -DFMT_DOC=OFF -DBUILD_SHARED_LIBS=OFF \
       -DFMT_SYSTEM_HEADERS=ON -DFMT_INSTALL=OFF -DFMT_OS=OFF
     ninja -C "$DEPS/fmt/build-ios" fmt
-    cp "$DEPS"/fmt/build-ios/libfmt.a "$DEP_BUILD/" 2>/dev/null || true
-  fi
-
-  # -- build sirit + glslang (full mode) --------------------------------------------
-  if [ -d "$DEPS/glslang" ]; then
-    if [ -d "$DEPS/sirit" ]; then
-      cmake -S "$DEPS/sirit" -B "$DEPS/sirit/build-ios" "${COMMON_FLAGS[@]}" \
-        -DSPIRV_HEADERS_INCLUDE_DIR="$DEPS/SPIRVHeaders/include" \
-        -DSIRIT_TESTS=OFF -DBUILD_SHARED_LIBS=OFF
-      ninja -C "$DEPS/sirit/build-ios"
-      cp "$DEPS"/sirit/build-ios/*.a "$DEP_BUILD/" 2>/dev/null || true
-    fi
-    cmake -S "$DEPS/glslang" -B "$DEPS/glslang/build-ios" "${COMMON_FLAGS[@]}" \
-      -DENABLE_GLSLANG_BINARIES=OFF -DENABLE_OPT=OFF -DENABLE_PCH=OFF \
-      -DBUILD_SHARED_LIBS=OFF -DENABLE_SPVREMAPPER=OFF \
-      -DCMAKE_CXX_FLAGS="-I$DEPS/SPIRVHeaders/include"
-    ninja -C "$DEPS/glslang/build-ios" glslang SPIRV
-    cp "$DEPS"/glslang/build-ios/glslang/libglslang.a \
-       "$DEPS"/glslang/build-ios/SPIRV/libSPIRV.a \
-       "$DEP_BUILD/" 2>/dev/null || \
-       cp "$DEPS"/glslang/build-ios/Output/lib/*.a "$DEP_BUILD/" 2>/dev/null || true
-  fi
-
-  FEX_ARGS=(-DBB_WITH_FEX=OFF)
-  if [ -d "$UP/third_party/fex" ]; then
-    FEX_ARGS=(-DBB_WITH_FEX=ON -DBB_FEX_DIR="$UP/third_party/fex")
-  else
-    echo "note: third_party/fex missing — building WITHOUT FEXCore (CPU engine stubs)"
-  fi
-
-  cmake -S "$CORE" -B "$BUILD" "${COMMON_FLAGS[@]}" \
-    -DBB_FULL_ENGINE=ON "${FEX_ARGS[@]}" \
-    -DUPSTREAM_ROOT="$UP/upstream" \
-    -DDEPS_DIR="$DEPS"
-  ninja -C "$BUILD" bbios
-fi
-
-# -- stage for the Xcode app link: engine archive + every dep archive -----------------
-cp "$BUILD/libbbios.a" "$OUT/" 2>/dev/null || cp "$BUILD"/*.a "$OUT/" || true
-if [ "$MODE" = "full" ]; then
-  cp "$DEP_BUILD"/*.a "$OUT/" 2>/dev/null || true
-fi
-ICD="$UP/${MOLTENVK_DIR:-moltenvk}/MoltenVK_icd.json"
-echo "engine[$MODE] staged into $OUT (MoltenVK ICD: $ICD)"
-ls -la "$OUT" || true
+    cp "$DEPS"/fmt/build-ios/libfmt.a
