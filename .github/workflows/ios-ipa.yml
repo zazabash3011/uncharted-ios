@@ -62,8 +62,10 @@ jobs:
       - name: Install tooling
         run: brew install xcodegen ldid ninja
 
-      - name: Stage MoltenVK
-        run: ios/scripts/fetch_moltenvk.sh "${{ runner.temp }}/moltenvk"
+         - name: Stage MoltenVK
+     run: |
+       chmod +x ios/scripts/*.sh
+       ios/scripts/fetch_moltenvk.sh "${{ runner.temp }}/moltenvk"
 
       - name: Fetch engine deps (full mode)
         if: env.ENGINE_MODE == 'full'
