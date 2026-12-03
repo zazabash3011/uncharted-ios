@@ -35,10 +35,16 @@ clone glslang         https://github.com/KhronosGroup/glslang                   
 clone SPIRVHeaders    https://github.com/KhronosGroup/SPIRV-Headers                      v1.3.290.0
 clone sirit           https://github.com/shadps4-emu/sirit
 
-# sirit expects SPIRV-Headers next to it (subprojects layout in meson, CMake path here):
-if [ ! -d "$DEPS/sirit-external/SPIRV-Headers" ]; then
-  mkdir -p "$DEPS/sirit-external"
-  cp -R "$DEPS/SPIRVHeaders" "$DEPS/sirit-external/SPIRV-Headers"
+# sirit vendors SPIRV-Headers as a submodule (externals/SPIRV-Headers).
+# Try the proper submodule first, then fall back to the copy fetched above.
+if [ ! -f "$DEPS/sirit/externals/SPIRV-Headers/CMakeLists.txt" ]; then
+  git -C "$DEPS/sirit" submodule update --init --recursive --depth 1 || true
+fi
+if [ ! -f "$DEPS/sirit/externals/SPIRV-Headers/CMakeLists.txt" ]; then
+  echo "sirit submodule unavailable, using SPIRVHeaders copy"
+  rm -rf "$DEPS/sirit/externals/SPIRV-Headers"
+  mkdir -p "$DEPS/sirit/externals"
+  cp -R "$DEPS/SPIRVHeaders" "$DEPS/sirit/externals/SPIRV-Headers"
 fi
 
 echo "deps ready at $DEPS"
