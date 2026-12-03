@@ -17,9 +17,10 @@
 int bbi_memfd_create(const char *name, unsigned int flags) {
     (void)flags;
     char path[NAME_MAX];
-    unsigned tid = 0;
+    uint64_t tid = 0;
     pthread_threadid_np(NULL, &tid);
-    snprintf(path, sizeof path, "/bbios-%s-%u", name ? name : "mem", tid);
+    snprintf(path, sizeof path, "/bbios-%s-%llu", name ? name : "mem",
+             (unsigned long long)tid);
     int fd = shm_open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return fd;
     shm_unlink(path);           /* fd lives on; the name is throwaway */
@@ -93,9 +94,9 @@ int bbi_jit_supported(void) {
     void *p = mmap(NULL, 4096, PROT_READ | PROT_WRITE | PROT_EXEC,
                    MAP_ANONYMOUS | MAP_PRIVATE | MAP_JIT, -1, 0);
     if (p == MAP_FAILED) return 0;
-    pthread_jit_write_protect_np(0);
+    /* iOS has no W^X toggle API (pthread_jit_write_protect_np is macOS-only);
+     * with JIT enabled the MAP_JIT mapping is directly writable. */
     memset(p, 0x1f, 8);
-    pthread_jit_write_protect_np(1);
     munmap(p, 4096);
     return 1;
 }
