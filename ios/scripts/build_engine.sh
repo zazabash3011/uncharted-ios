@@ -40,11 +40,15 @@ else
 
   # -- stage dep headers where CMakeLists expects them -------------------------------
   # Searches for each library's marker header instead of guessing the layout, and
-  # fails loudly (with a directory listing) if it is missing.
+  # fails loudly (naming the problem) if a folder or header is missing.
   mkdir -p "$DEP_BUILD/include"
   stage_headers () {   # ROOT MARKER, e.g. "$SDL" SDL3/SDL.h
     local root="$1" marker="$2" hit
-    hit="$(find "$root" -path "*/$marker" 2>/dev/null | head -n1)"
+    if [ ! -d "$root" ]; then
+      echo "ERROR: dependency folder missing: $root (was its build step skipped?)"
+      exit 1
+    fi
+    hit="$(find "$root" -path "*/$marker" 2>/dev/null | head -n1 || true)"
     if [ -z "$hit" ]; then
       echo "ERROR: $marker not found under $root"
       ls -R "$root" 2>&1 | head -40
