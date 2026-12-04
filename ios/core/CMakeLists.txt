@@ -125,4 +125,5 @@ if(BB_FULL_ENGINE)
     "${CMAKE_BINARY_DIR}/libbbios-deps/libavcodec.a"
     "${CMAKE_BINARY_DIR}/libbbios-deps/libavformat.a"
     "${CMAKE_BINARY_DIR}/libbbios-deps/libavutil.a"
-    "${CMAKE_BINARY_DIR}/libbbios-deps/libswscale.a"
+    "${CMAKE_BINARY_DIR}/libbbios-deps/libswscale.a")
+endif()
