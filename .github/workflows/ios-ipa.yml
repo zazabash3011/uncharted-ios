@@ -41,7 +41,11 @@ jobs:
         run: |
           if [ "${{ inputs.full_engine }}" = "true" ]; then
             echo "ENGINE_MODE=full" >> "$GITHUB_ENV"
-            echo "CUTSCENES=${{ inputs.with_cutscenes }}" >> "$GITHUB_ENV"
+            if [ "${{ inputs.with_cutscenes }}" = "true" ]; then
+              echo "CUTSCENES=1" >> "$GITHUB_ENV"
+            else
+              echo "CUTSCENES=0" >> "$GITHUB_ENV"
+            fi
           else
             echo "ENGINE_MODE=lite" >> "$GITHUB_ENV"
             echo "CUTSCENES=0" >> "$GITHUB_ENV"
