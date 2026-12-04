@@ -66,6 +66,21 @@ jobs:
           mkdir -p third_party
           git clone --depth 1 "${P}://${H}/FEX-Emu/FEX.git" third_party/fex
 
+      - name: Apply iOS compatibility patch to FEX
+        if: env.ENGINE_MODE == 'full'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          header = Path("third_party/fex/FEXCore/include/FEXCore/Utils/AllocatorHooks.h")
+          text = header.read_text()
+          text = text.replace(
+              "#include <malloc.h>",
+              "#if defined(__APPLE__)\n#include <malloc/malloc.h>\n#else\n#include <malloc.h>\n#endif",
+          )
+          header.write_text(text)
+          PY
+
       - name: Install tooling
         run: brew install xcodegen ldid ninja
 
